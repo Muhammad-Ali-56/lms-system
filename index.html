@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PocketLMS | Multiple Quizzes</title>
+    
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #10b981;
+            --dark: #1f2937;
+            --light: #f3f4f6;
+            --white: #ffffff;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-image: url('image_0.png'); /* Ensure this image exists or remove this line */
+            background-size: cover; 
+            background-color: var(--light); /* Fallback */
+            margin: 0; display: flex; height: 100vh; overflow: hidden; 
+        }
+
+        /* --- LAYOUT & SIDEBAR --- */
+        .sidebar { width: 250px; background-color: rgba(31, 41, 55, 0.95); color: var(--white); display: flex; flex-direction: column; padding: 20px; }
+        .logo { font-size: 1.5rem; font-weight: bold; margin-bottom: 40px; display: flex; align-items: center; gap: 10px; }
+        .nav-item { padding: 12px; margin-bottom: 5px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover, .nav-item.active { background-color: rgba(255,255,255,0.15); }
+        .role-switch { margin-top: auto; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 8px; }
+        
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; display: flex; flex-direction: column; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .card { background: var(--white); border-radius: 10px; padding: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+
+        /* --- BUTTONS --- */
+        .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-outline { border: 1px solid var(--primary); color: var(--primary); background: transparent; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-success { background: var(--secondary); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-sm { padding: 4px 8px; font-size: 0.8rem; }
+
+        /* --- CLASSROOM LAYOUT --- */
+        .classroom-container { display: flex; gap: 20px; height: 80vh; }
+        .lecture-nav { width: 250px; background: white; padding: 15px; border-radius: 10px; overflow-y: auto; border-right: 3px solid var(--light); }
+        .lecture-display { flex: 1; background: white; padding: 30px; border-radius: 10px; overflow-y: auto; }
+        
+        .lecture-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; }
+        .lecture-item:hover { background: #f9fafb; }
+        .lecture-item.active { background: #e0e7ff; color: var(--primary); font-weight: bold; border-left: 3px solid var(--primary); }
+
+        /* --- QUIZ LIST IN CLASSROOM --- */
+        .quiz-list-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #f0fdf4; border: 1px solid #bbf7d0;
+            padding: 10px; margin-bottom: 8px; border-radius: 6px;
+        }
+
+        /* --- QUIZ & TIMER STYLES --- */
+        .timer-bar-bg { width: 100%; background: #e5e7eb; height: 8px; border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
+        .timer-bar-fill { height: 100%; background: var(--primary); width: 100%; transition: width 1s linear; }
+        
+        .question-meta { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 0.9rem; color: #666; }
+        .marks-badge { background: var(--warning); color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; }
+
+        .question-block { background: #f9fafb; padding: 15px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 15px; position: relative; }
+        .remove-q-btn { position: absolute; top: 5px; right: 5px; color: red; background: none; border: none; cursor: pointer; }
+
+        /* --- FOOTER STYLES --- */
+        .dev-footer {
+            margin-top: auto; padding-top: 30px; padding-bottom: 10px;
+            border-top: 1px solid #e5e7eb; text-align: center; color: #6b7280; font-size: 0.9rem;
+            background: rgba(243, 244, 246, 0.9); border-radius: 8px;
+        }
+        .dev-footer strong { color: var(--dark); }
+        .dev-footer a { color: var(--primary); text-decoration: none; font-weight: bold; }
+        .dev-footer a:hover { text-decoration: underline; }
+
+        /* --- UTILS --- */
+        .view-section { display: none; margin-bottom: 20px; }
+        .view-section.active { display: block; }
+        .form-control { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; margin-bottom: 10px; box-sizing: border-box; }
+        
+        /* Modals */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 25px; width: 90%; max-width: 700px; max-height: 85vh; overflow-y: auto; border-radius: 10px; position: relative; }
+        .close-modal { position: absolute; top: 10px; right: 15px; font-size: 1.5rem; cursor: pointer; border: none; background: none; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">🎓 PocketLMS</div>
+        
+        <div id="menu-student">
+            <div class="nav-item active" onclick="showView('student-dashboard')">🏠 Catalog</div>
+            <div class="nav-item" onclick="showView('my-learning')">🎓 My Learning</div>
+            <div class="nav-item" onclick="showView('student-results-view')">🏆 My Results</div>
+        </div>
+
+        <div id="menu-teacher" style="display:none;">
+            <div class="nav-item" onclick="showView('teacher-dashboard')">📚 Course Manager</div>
+            <div class="nav-item" onclick="showView('teacher-gradebook')">📊 Gradebook</div>
+            <div class="nav-item" onclick="showView('create-course')">➕ New Course</div>
+        </div>
+
+        <div class="role-switch">
+            <small style="color: #ccc;">Current Mode:</small>
+            <div id="current-role-text" style="font-weight:bold;">Student</div>
+            <button class="btn btn-primary" style="width:100%; margin-top:5px;" onclick="toggleRole()">Switch Role</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        
+        <div id="student-dashboard" class="view-section active">
+            <h2 style="color: #1f2937; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);">Course Catalog</h2>
+            <div class="grid" id="catalog-grid"></div>
+        </div>
+
+        <div id="my-learning" class="view-section">
+            <h2 style="color: #1f2937; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);">My Learning</h2>
+            <div class="grid" id="enrolled-grid"></div>
+        </div>
+
+        <div id="classroom-view" class="view-section">
+            <button onclick="showView('my-learning')" class="btn btn-sm btn-outline" style="margin-bottom:10px; background:white;">&larr; Exit Class</button>
+            <div class="classroom-container">
+                <div class="lecture-nav">
+                    <h4 style="margin-top:0;">Lectures</h4>
+                    <div id="lecture-list-container"></div>
+                    <hr>
+                    <h4 style="margin-bottom:10px;">Available Quizzes</h4>
+                    <div id="classroom-quiz-list">
+                        </div>
+                </div>
+                <div class="lecture-display">
+                    <h2 id="cr-lecture-title" style="margin-top:0;">Select a Lecture</h2>
+                    <div id="cr-lecture-content"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="student-results-view" class="view-section">
+            <h2 style="color: #1f2937; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);">My Results</h2>
+            <div class="card">
+                <input type="text" id="filter-student-name" class="form-control" placeholder="Search name..." onkeyup="renderStudentResults()">
+                <table style="width:100%; border-collapse:collapse;">
+                    <thead><tr style="text-align:left;"><th>Course & Quiz</th><th>Score</th><th>Percentage</th><th>Date</th></tr></thead>
+                    <tbody id="student-results-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="teacher-dashboard" class="view-section">
+            <h2 style="color: #1f2937; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);">Course Manager</h2>
+            <div class="card" id="teacher-course-list"></div>
+        </div>
+
+        <div id="teacher-gradebook" class="view-section">
+            <h2 style="color: #1f2937; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);">Global Gradebook</h2>
+            <div class="card">
+                <table style="width:100%; border-collapse:collapse;">
+                    <thead><tr style="text-align:left;"><th>Student</th><th>Quiz Title</th><th>Score</th><th>Date</th></tr></thead>
+                    <tbody id="gradebook-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="create-course" class="view-section">
+            <h2 style="color: #1f2937; text-shadow: 2px 2px 4px rgba(255,255,255,0.8);">Create New Course</h2>
+            <div class="card" style="max-width: 600px;">
+                <form onsubmit="handleCreateCourse(event)">
+                    <label>Title</label><input type="text" id="c-title" class="form-control" required>
+                    <label>Description</label><textarea id="c-desc" class="form-control" rows="2" required></textarea>
+                    <button type="submit" class="btn btn-primary">Publish Course</button>
+                </form>
+            </div>
+        </div>
+
+        <footer class="dev-footer">
+            <p>Developed by <strong>Muhammad Ali</strong></p>
+            <p>
+                📧 <a href="mailto:2022-kiu-bs2344@students.kiu.edu.pk">2022-kiu-bs2344@students.kiu.edu.pk</a> 
+                | 
+                🐙 GitHub: <a href="https://github.com/Muhammad-Ali-56" target="_blank">Muhammad-Ali-56</a>
+            </p>
+        </footer>
+
+    </div>
+
+    <div id="lecture-manager-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeModals()">&times;</button>
+            <h3>Manage Lectures: <span id="lm-course-title"></span></h3>
+            <div style="display:flex; gap:20px;">
+                <div style="width:30%; border-right:1px solid #eee; padding-right:10px;">
+                    <h4>Existing Lectures</h4>
+                    <div id="lm-list"></div>
+                    <button class="btn btn-sm btn-primary" style="margin-top:10px;" onclick="prepareNewLecture()">+ New Lecture</button>
+                </div>
+                <div style="width:70%;">
+                    <input type="hidden" id="lm-id">
+                    <label>Lecture Title</label><input type="text" id="lm-title" class="form-control">
+                    <label>Content</label><textarea id="lm-content" class="form-control" rows="10"></textarea>
+                    <button class="btn btn-success" onclick="saveLecture()">Save Lecture</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="quiz-list-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeModals()">&times;</button>
+            <h3>Manage Quizzes for <span id="ql-course-title"></span></h3>
+            <p>Select a quiz to edit questions, or create a new one.</p>
+            
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <input type="text" id="new-quiz-title" class="form-control" placeholder="New Quiz Title (e.g. Final Exam)" style="margin:0;">
+                <button class="btn btn-primary" onclick="createNewQuiz()">Create Quiz</button>
+            </div>
+
+            <table style="width:100%; border-collapse:collapse;">
+                <thead><tr><th>Quiz Title</th><th>Questions</th><th>Action</th></tr></thead>
+                <tbody id="ql-list-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="quiz-creator-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="close-modal" onclick="document.getElementById('quiz-creator-modal').style.display='none'">&times;</button>
+            <h3>Editing: <span id="qc-quiz-title"></span></h3>
+            <div id="dynamic-questions-wrapper"></div>
+            <div style="text-align:center; margin:15px;">
+                <button class="btn btn-outline" onclick="addQuestionField()">+ Add Question</button>
+            </div>
+            <div style="text-align:right;">
+                <button class="btn btn-primary" onclick="saveQuizQuestions()">Save Questions</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="take-quiz-modal" class="modal-overlay">
+        <div class="modal-content" style="max-width:500px;">
+            <div id="tq-step-login">
+                <h3>Start Quiz: <span id="tq-quiz-name-disp"></span></h3>
+                <label>Enter Name / ID:</label>
+                <input type="text" id="tq-name" class="form-control">
+                <button class="btn btn-primary" onclick="startQuizEngine()">Begin</button>
+            </div>
+
+            <div id="tq-step-question" style="display:none;">
+                <div class="question-meta">
+                    <span id="tq-progress">Q 1/5</span>
+                    <span id="tq-marks-badge" class="marks-badge">5 Marks</span>
+                </div>
+                <div class="timer-bar-bg"><div id="tq-timer-bar" class="timer-bar-fill"></div></div>
+                <h3 id="tq-q-text">Question Text?</h3>
+                <div id="tq-options"></div>
+                <div style="margin-top:20px; text-align:right;">
+                    <button class="btn btn-primary" onclick="submitCurrentQuestion()">Next &rarr;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- DATA STORE ---
+    // UPDATED STRUCTURE: 'quizzes' is an array of objects, each with a title and questions.
+    let courses = JSON.parse(localStorage.getItem('plms_v3_courses')) || [
+        { 
+            id: 1, title: 'Intro to CS', desc: 'Computer Basics.', enrolled: false, 
+            lectures: [
+                {id: 101, title: 'Chapter 1: History', content: '<b>Welcome!</b> Computers have evolved...'},
+            ],
+            quizzes: [
+                {
+                    id: 1, title: 'Midterm Exam',
+                    questions: [
+                        { q: "Who is the father of computers?", options: {a:"Charles Babbage", b:"Alan Turing"}, correct:"a", marks: 5, time: 15 }
+                    ]
+                },
+                {
+                    id: 2, title: 'Final Exam',
+                    questions: [
+                        { q: "What is RAM?", options: {a:"Read Access Memory", b:"Random Access Memory"}, correct:"b", marks: 10, time: 20 }
+                    ]
+                }
+            ]
+        }
+    ];
+    let results = JSON.parse(localStorage.getItem('plms_v3_results')) || [];
+    let lastStudentName = localStorage.getItem('plms_lastname') || "";
+    
+    let activeCourseId = null;
+    let activeQuizId = null; // New: Tracks which quiz is being edited or taken
+
+    // Quiz State Variables
+    let quizState = {
+        quizObj: null, // Stores the specific quiz object
+        qIndex: 0,
+        score: 0,
+        totalMarks: 0,
+        timer: null,
+        studentName: ""
+    };
+
+    // --- CORE FUNCTIONS ---
+    function saveData() {
+        localStorage.setItem('plms_v3_courses', JSON.stringify(courses));
+        localStorage.setItem('plms_v3_results', JSON.stringify(results));
+        renderAll();
+    }
+
+    function toggleRole() {
+        const isTeacher = document.getElementById('menu-teacher').style.display === 'block';
+        if (isTeacher) {
+            document.getElementById('menu-teacher').style.display = 'none';
+            document.getElementById('menu-student').style.display = 'block';
+            document.getElementById('current-role-text').textContent = "Student";
+            showView('student-dashboard');
+        } else {
+            document.getElementById('menu-teacher').style.display = 'block';
+            document.getElementById('menu-student').style.display = 'none';
+            document.getElementById('current-role-text').textContent = "Teacher";
+            showView('teacher-gradebook');
+        }
+    }
+
+    function showView(viewId) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+        closeModals();
+        if(viewId === 'student-results-view') {
+            document.getElementById('filter-student-name').value = lastStudentName;
+            renderStudentResults();
+        }
+    }
+    function closeModals() { document.querySelectorAll('.modal-overlay').forEach(el => el.style.display = 'none'); clearInterval(quizState.timer); }
+
+    // --- TEACHER: COURSE & LECTURE ---
+    function handleCreateCourse(e) {
+        e.preventDefault();
+        courses.push({
+            id: Date.now(),
+            title: document.getElementById('c-title').value,
+            desc: document.getElementById('c-desc').value,
+            lectures: [],
+            quizzes: [], // Init with empty quizzes array
+            enrolled: false
+        });
+        saveData();
+        e.target.reset();
+        alert("Course Created!");
+    }
+
+    // LECTURE MANAGER
+    function openLectureManager(id) {
+        activeCourseId = id;
+        const c = courses.find(x => x.id === id);
+        document.getElementById('lm-course-title').textContent = c.title;
+        renderLectureListInManager();
+        prepareNewLecture();
+        document.getElementById('lecture-manager-modal').style.display = 'flex';
+    }
+
+    function renderLectureListInManager() {
+        const c = courses.find(x => x.id === activeCourseId);
+        document.getElementById('lm-list').innerHTML = c.lectures.map(l => `
+            <div class="lecture-item" onclick="loadLectureForEdit(${l.id})">${l.title}</div>
+        `).join('');
+    }
+
+    function prepareNewLecture() {
+        document.getElementById('lm-id').value = '';
+        document.getElementById('lm-title').value = '';
+        document.getElementById('lm-content').value = '';
+    }
+
+    function loadLectureForEdit(lid) {
+        const l = courses.find(x => x.id === activeCourseId).lectures.find(x => x.id === lid);
+        document.getElementById('lm-id').value = l.id;
+        document.getElementById('lm-title').value = l.title;
+        document.getElementById('lm-content').value = l.content;
+    }
+
+    function saveLecture() {
+        const c = courses.find(x => x.id === activeCourseId);
+        const lid = document.getElementById('lm-id').value;
+        const title = document.getElementById('lm-title').value;
+        const content = document.getElementById('lm-content').value;
+        if(!title) { alert("Title required"); return; }
+        
+        if(lid) {
+            const l = c.lectures.find(x => x.id == lid);
+            l.title = title; l.content = content;
+        } else {
+            c.lectures.push({ id: Date.now(), title, content });
+        }
+        saveData();
+        renderLectureListInManager();
+        prepareNewLecture();
+        alert("Lecture Saved");
+    }
+
+    // --- TEACHER: MULTI-QUIZ MANAGER (NEW LOGIC) ---
+    
+    // 1. Open Quiz List
+    function openQuizManager(courseId) {
+        activeCourseId = courseId;
+        const c = courses.find(x => x.id === courseId);
+        document.getElementById('ql-course-title').textContent = c.title;
+        renderQuizList();
+        document.getElementById('quiz-list-modal').style.display = 'flex';
+    }
+
+    function renderQuizList() {
+        const c = courses.find(x => x.id === activeCourseId);
+        const tbody = document.getElementById('ql-list-body');
+        if (!c.quizzes || c.quizzes.length === 0) {
+            tbody.innerHTML = "<tr><td colspan='3'>No quizzes created yet.</td></tr>";
+        } else {
+            tbody.innerHTML = c.quizzes.map(q => `
+                <tr>
+                    <td>${q.title}</td>
+                    <td>${q.questions.length} Qs</td>
+                    <td><button class="btn btn-sm btn-warning" onclick="openQuestionEditor(${q.id})">Edit Questions</button></td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    // 2. Create New Quiz
+    function createNewQuiz() {
+        const title = document.getElementById('new-quiz-title').value;
+        if(!title) { alert("Enter a quiz title"); return; }
+        
+        const c = courses.find(x => x.id === activeCourseId);
+        if(!c.quizzes) c.quizzes = []; // Safety check
+        
+        c.quizzes.push({
+            id: Date.now(),
+            title: title,
+            questions: []
+        });
+        
+        saveData();
+        document.getElementById('new-quiz-title').value = '';
+        renderQuizList();
+    }
+
+    // 3. Edit Questions for a specific Quiz
+    function openQuestionEditor(quizId) {
+        activeQuizId = quizId;
+        const c = courses.find(x => x.id === activeCourseId);
+        const q = c.quizzes.find(x => x.id === quizId);
+        
+        document.getElementById('qc-quiz-title').textContent = q.title;
+        document.getElementById('dynamic-questions-wrapper').innerHTML = '';
+        
+        if(q.questions.length) q.questions.forEach(ques => addQuestionField(ques));
+        else addQuestionField();
+        
+        // Switch Modals
+        document.getElementById('quiz-list-modal').style.display = 'none';
+        document.getElementById('quiz-creator-modal').style.display = 'flex';
+    }
+
+    function addQuestionField(data = null) {
+        const div = document.createElement('div');
+        div.className = 'question-block';
+        div.innerHTML = `
+            <button class="remove-q-btn" onclick="this.parentElement.remove()">&times;</button>
+            <div class="form-group"><label>Question:</label><input class="form-control q-text" value="${data?data.q:''}"></div>
+            <div style="display:flex; gap:10px;">
+                <div style="flex:1"><label>Option A</label><input class="form-control q-a" value="${data?data.options.a:''}"></div>
+                <div style="flex:1"><label>Option B</label><input class="form-control q-b" value="${data?data.options.b:''}"></div>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <div style="flex:1"><label>Marks</label><input type="number" class="form-control q-marks" value="${data?data.marks:5}"></div>
+                <div style="flex:1"><label>Timer (sec)</label><input type="number" class="form-control q-time" value="${data?data.time:20}"></div>
+                <div style="flex:1"><label>Correct</label>
+                    <select class="form-control q-c">
+                        <option value="a" ${data&&data.correct==='a'?'selected':''}>A</option>
+                        <option value="b" ${data&&data.correct==='b'?'selected':''}>B</option>
+                    </select>
+                </div>
+            </div>
+        `;
+        document.getElementById('dynamic-questions-wrapper').appendChild(div);
+    }
+
+    function saveQuizQuestions() {
+        const blocks = document.querySelectorAll('.question-block');
+        const newQuestions = [];
+        blocks.forEach(b => {
+            if(b.querySelector('.q-text').value) {
+                newQuestions.push({
+                    q: b.querySelector('.q-text').value,
+                    options: { a: b.querySelector('.q-a').value, b: b.querySelector('.q-b').value },
+                    correct: b.querySelector('.q-c').value,
+                    marks: parseInt(b.querySelector('.q-marks').value) || 1,
+                    time: parseInt(b.querySelector('.q-time').value) || 10
+                });
+            }
+        });
+
+        // Save to specific quiz
+        const c = courses.find(x => x.id === activeCourseId);
+        const q = c.quizzes.find(x => x.id === activeQuizId);
+        q.questions = newQuestions;
+        
+        saveData();
+        document.getElementById('quiz-creator-modal').style.display = 'none';
+        document.getElementById('quiz-list-modal').style.display = 'flex'; // Go back to list
+    }
+
+    // --- STUDENT: CLASSROOM & QUIZ ENGINE ---
+    function enterClassroom(cid) {
+        activeCourseId = cid;
+        const c = courses.find(x => x.id === cid);
+        showView('classroom-view');
+        
+        // Render Lectures
+        const nav = document.getElementById('lecture-list-container');
+        if(!c.lectures.length) {
+            nav.innerHTML = "<small>No lectures.</small>";
+            document.getElementById('cr-lecture-content').innerHTML = "";
+        } else {
+            nav.innerHTML = c.lectures.map(l => `
+                <div class="lecture-item" onclick="renderLectureContent(${l.id})">${l.title}</div>
+            `).join('');
+            renderLectureContent(c.lectures[0].id);
+        }
+
+        // Render Quiz List (NEW)
+        const qList = document.getElementById('classroom-quiz-list');
+        if(!c.quizzes || c.quizzes.length === 0) {
+            qList.innerHTML = "<small>No quizzes available.</small>";
+        } else {
+            qList.innerHTML = c.quizzes.map(q => `
+                <div class="quiz-list-item">
+                    <span>${q.title}</span>
+                    <button class="btn btn-sm btn-success" onclick="initQuizSetup(${q.id})">Take</button>
+                </div>
+            `).join('');
+        }
+    }
+
+    function renderLectureContent(lid) {
+        const c = courses.find(x => x.id === activeCourseId);
+        const l = c.lectures.find(x => x.id === lid);
+        document.getElementById('cr-lecture-title').textContent = l.title;
+        document.getElementById('cr-lecture-content').innerHTML = l.content;
+        document.querySelectorAll('.lecture-item').forEach(el => el.classList.remove('active'));
+    }
+
+    function initQuizSetup(quizId) {
+        activeQuizId = quizId;
+        const c = courses.find(x => x.id === activeCourseId);
+        const q = c.quizzes.find(x => x.id === quizId);
+
+        if(q.questions.length === 0) { alert("This quiz has no questions yet."); return; }
+
+        document.getElementById('tq-quiz-name-disp').textContent = q.title;
+        document.getElementById('tq-name').value = lastStudentName;
+        document.getElementById('tq-step-login').style.display = 'block';
+        document.getElementById('tq-step-question').style.display = 'none';
+        document.getElementById('take-quiz-modal').style.display = 'flex';
+    }
+
+    function startQuizEngine() {
+        const name = document.getElementById('tq-name').value;
+        if(!name) { alert("Name required"); return; }
+        lastStudentName = name;
+        localStorage.setItem('plms_lastname', name);
+        
+        const c = courses.find(x => x.id === activeCourseId);
+        const q = c.quizzes.find(x => x.id === activeQuizId);
+        
+        quizState = {
+            quizObj: q,
+            qIndex: 0,
+            score: 0,
+            totalMarks: 0,
+            studentName: name,
+            timer: null
+        };
+        
+        q.questions.forEach(qs => quizState.totalMarks += qs.marks);
+
+        document.getElementById('tq-step-login').style.display = 'none';
+        document.getElementById('tq-step-question').style.display = 'block';
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        clearInterval(quizState.timer);
+        const q = quizState.quizObj.questions[quizState.qIndex];
+
+        if(!q) {
+            finishQuiz();
+            return;
+        }
+
+        document.getElementById('tq-progress').textContent = `Q ${quizState.qIndex + 1}/${quizState.quizObj.questions.length}`;
+        document.getElementById('tq-marks-badge').textContent = `${q.marks} Marks`;
+        document.getElementById('tq-q-text').textContent = q.q;
+        document.getElementById('tq-options').innerHTML = `
+            <label class="lecture-item"><input type="radio" name="qopt" value="a"> ${q.options.a}</label>
+            <label class="lecture-item"><input type="radio" name="qopt" value="b"> ${q.options.b}</label>
+        `;
+
+        let timeLeft = q.time;
+        const bar = document.getElementById('tq-timer-bar');
+        bar.style.transition = 'none'; bar.style.width = '100%';
+        void bar.offsetWidth;
+        bar.style.transition = `width ${timeLeft}s linear`; bar.style.width = '0%';
+
+        quizState.timer = setTimeout(() => { submitCurrentQuestion(true); }, timeLeft * 1000);
+    }
+
+    function submitCurrentQuestion(isTimeout = false) {
+        clearInterval(quizState.timer);
+        const q = quizState.quizObj.questions[quizState.qIndex];
+        const selected = document.querySelector('input[name="qopt"]:checked');
+        if(selected && selected.value === q.correct) quizState.score += q.marks;
+        quizState.qIndex++;
+        loadQuestion();
+    }
+
+    function finishQuiz() {
+        const pct = Math.round((quizState.score / quizState.totalMarks) * 100);
+        const cTitle = courses.find(x => x.id === activeCourseId).title;
+        const qTitle = quizState.quizObj.title;
+
+        results.push({
+            student: quizState.studentName,
+            course: `${cTitle} - ${qTitle}`, // Store both course and quiz name
+            score: `${quizState.score}/${quizState.totalMarks}`,
+            pct: pct,
+            date: new Date().toLocaleString()
+        });
+        saveData();
+        closeModals();
+        alert(`Result: ${quizState.score}/${quizState.totalMarks} (${pct}%)`);
+        showView('student-results-view');
+    }
+
+    // --- RENDERING ---
+    function renderAll() {
+        // Catalog
+        document.getElementById('catalog-grid').innerHTML = courses.map(c => `
+            <div class="card">
+                <h3>${c.title}</h3>
+                <p>${c.desc}</p>
+                <button class="btn ${c.enrolled?'btn-outline':'btn-primary'}" onclick="
+                    courses.find(x=>x.id==${c.id}).enrolled = !courses.find(x=>x.id==${c.id}).enrolled; saveData();
+                ">${c.enrolled?'Enrolled':'Enroll Now'}</button>
+            </div>
+        `).join('');
+
+        // Enrolled
+        const myC = courses.filter(c => c.enrolled);
+        document.getElementById('enrolled-grid').innerHTML = myC.length ? myC.map(c => `
+            <div class="card">
+                <h3>${c.title}</h3>
+                <button class="btn btn-success" onclick="enterClassroom(${c.id})">Enter Classroom</button>
+            </div>
+        `).join('') : '<p>No courses.</p>';
+
+        // Teacher List
+        document.getElementById('teacher-course-list').innerHTML = courses.map(c => `
+            <div style="display:flex; justify-content:space-between; border-bottom:1px solid #eee; padding:10px;">
+                <span>${c.title} (Lec: ${c.lectures.length}, Quizzes: ${c.quizzes ? c.quizzes.length : 0})</span>
+                <div>
+                    <button class="btn btn-sm btn-warning" onclick="openLectureManager(${c.id})">Lectures</button>
+                    <button class="btn btn-sm btn-outline" onclick="openQuizManager(${c.id})">Quizzes</button>
+                </div>
+            </div>
+        `).join('');
+
+        // Gradebook
+        document.getElementById('gradebook-body').innerHTML = results.map(r => `
+            <tr><td>${r.student}</td><td>${r.course}</td><td>${r.score}</td><td>${r.date}</td></tr>
+        `).join('');
+        
+        renderStudentResults();
+    }
+
+    function renderStudentResults() {
+        const n = document.getElementById('filter-student-name').value.toLowerCase();
+        const tbody = document.getElementById('student-results-body');
+        const flt = results.filter(r => r.student.toLowerCase().includes(n));
+        tbody.innerHTML = flt.length ? flt.map(r => `
+            <tr><td>${r.course}</td><td>${r.score}</td><td>${r.pct}%</td><td>${r.date}</td></tr>
+        `).join('') : '<tr><td colspan="4">No results.</td></tr>';
+    }
+
+    renderAll();
+</script>
+</body>
+</html>
